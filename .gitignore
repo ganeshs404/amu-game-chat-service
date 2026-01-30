@@ -38,3 +38,41 @@ developer/
 
 ### Ignore DS Store ###
 **/.DS_Store
+
+### Go ###
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+server
+chat-server
+
+# Test binary
+*.test
+
+# Output of the go coverage tool
+*.out
+
+# Dependency directories
+vendor/
+
+# Go workspace file
+go.work
+
+### Environment ###
+.env
+.env.local
+.env.*.local
+
+### Docker ###
+*.tar
+image.tar
+
+### Logs ###
+*.log
+
+### Temporary files ###
+tmp/
+temp/

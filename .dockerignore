@@ -1,0 +1,48 @@
+# Git
+.git
+.gitignore
+.gitlab-ci.yml
+
+# Documentation
+*.md
+!README.md
+docs/
+.kiro/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+*.exe
+*.dll
+*.so
+*.dylib
+server
+chat-server
+
+# Test files
+*_test.go
+testdata/
+
+# Docker
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# CI/CD
+.gitlab-ci.yml
+
+# Logs
+*.log
+
+# Temporary files
+tmp/
+temp/

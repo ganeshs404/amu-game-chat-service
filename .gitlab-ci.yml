@@ -1,0 +1,100 @@
+# GitLab CI/CD Pipeline for AI Among Us
+# Builds Docker image and publishes to GitHub Container Registry
+
+stages:
+  - build
+  - publish
+
+variables:
+  # Docker image configuration
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: "/certs"
+  
+  # GitHub Container Registry configuration
+  GHCR_REGISTRY: ghcr.io
+  # Set this in GitLab CI/CD Variables: GITHUB_USERNAME
+  # Set this in GitLab CI/CD Variables: GITHUB_TOKEN (with packages:write scope)
+  IMAGE_NAME: ${GHCR_REGISTRY}/${GITHUB_USERNAME}/ai-among-us
+  
+  # Image tags
+  IMAGE_TAG_COMMIT: ${IMAGE_NAME}:${CI_COMMIT_SHORT_SHA}
+  IMAGE_TAG_LATEST: ${IMAGE_NAME}:latest
+  IMAGE_TAG_BRANCH: ${IMAGE_NAME}:${CI_COMMIT_REF_SLUG}
+
+# Build Docker image
+build:
+  stage: build
+  image: docker:24-dind
+  services:
+    - docker:24-dind
+  before_script:
+    - docker info
+  script:
+    - echo "Building Docker image..."
+    - docker build -t ${IMAGE_TAG_COMMIT} .
+    - docker tag ${IMAGE_TAG_COMMIT} ${IMAGE_TAG_BRANCH}
+    
+    # Tag as latest if on main/master branch
+    - |
+      if [[ "$CI_COMMIT_BRANCH" == "main" || "$CI_COMMIT_BRANCH" == "master" ]]; then
+        docker tag ${IMAGE_TAG_COMMIT} ${IMAGE_TAG_LATEST}
+      fi
+    
+    # Save image to file for next stage
+    - docker save ${IMAGE_TAG_COMMIT} -o image.tar
+  artifacts:
+    paths:
+      - image.tar
+    expire_in: 1 hour
+  tags:
+    - docker
+  only:
+    - branches
+    - tags
+
+# Publish to GitHub Container Registry
+publish:
+  stage: publish
+  image: docker:24-dind
+  services:
+    - docker:24-dind
+  before_script:
+    - docker info
+    - echo "Logging in to GitHub Container Registry..."
+    - echo ${GITHUB_TOKEN} | docker login ${GHCR_REGISTRY} -u ${GITHUB_USERNAME} --password-stdin
+  script:
+    - echo "Loading Docker image from artifact..."
+    - docker load -i image.tar
+    
+    - echo "Pushing image with commit SHA tag..."
+    - docker push ${IMAGE_TAG_COMMIT}
+    
+    - echo "Pushing image with branch tag..."
+    - docker tag ${IMAGE_TAG_COMMIT} ${IMAGE_TAG_BRANCH}
+    - docker push ${IMAGE_TAG_BRANCH}
+    
+    # Push latest tag only for main/master branch
+    - |
+      if [[ "$CI_COMMIT_BRANCH" == "main" || "$CI_COMMIT_BRANCH" == "master" ]]; then
+        echo "Pushing latest tag..."
+        docker tag ${IMAGE_TAG_COMMIT} ${IMAGE_TAG_LATEST}
+        docker push ${IMAGE_TAG_LATEST}
+      fi
+    
+    - echo "✅ Docker image published successfully!"
+    - echo "Image tags:"
+    - echo "  - ${IMAGE_TAG_COMMIT}"
+    - echo "  - ${IMAGE_TAG_BRANCH}"
+    - |
+      if [[ "$CI_COMMIT_BRANCH" == "main" || "$CI_COMMIT_BRANCH" == "master" ]]; then
+        echo "  - ${IMAGE_TAG_LATEST}"
+      fi
+  after_script:
+    - docker logout ${GHCR_REGISTRY}
+  dependencies:
+    - build
+  tags:
+    - docker
+  only:
+    - branches
+    - tags
