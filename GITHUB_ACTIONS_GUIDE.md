@@ -1,528 +1,436 @@
 # GitHub Actions CI/CD Guide
 
-## 🎯 Overview
+## 🎯 What This Does
 
-Your code is on **GitHub**, so you need **GitHub Actions** (not GitLab CI/CD).
+Every time you push code to GitHub:
+1. ✅ Builds your Go application
+2. ✅ Creates Docker image
+3. ✅ Publishes to GitHub Container Registry
+4. ✅ Image available at: `ghcr.io/amu/chat-service:latest`
 
-GitHub Actions will:
-1. ✅ Build your Go application
-2. ✅ Create Docker image
-3. ✅ Publish to GitHub Container Registry (GHCR)
-4. ✅ Run automatically on every push
+**No setup required!** Just push and it works.
 
 ---
 
-## 🚀 Quick Start (2 Minutes)
+## 🚀 Quick Start
 
-### Step 1: Enable GitHub Actions
-
-GitHub Actions is **automatically enabled** for all repositories. No setup needed!
-
-### Step 2: Push the Workflow Files
+### Step 1: Push Your Code
 
 ```bash
-# Add the workflow files
-git add .github/workflows/
-git commit -m "ci: add GitHub Actions workflows"
+git add .
+git commit -m "ci: add GitHub Actions"
 git push origin main
 ```
 
-### Step 3: Watch the Pipeline
+### Step 2: Watch the Build
 
-1. Go to your GitHub repository
-2. Click on **"Actions"** tab at the top
-3. You'll see your workflows running!
+1. Go to: `https://github.com/AI-People-UK/amu-game-chat-service`
+2. Click **"Actions"** tab
+3. See your build running! ⏳
 
-**That's it!** No tokens or secrets needed for public repos.
+### Step 3: Wait for Success ✅
 
----
+Build takes ~5 minutes. You'll see:
+- ✅ Build and Test (2 min)
+- ✅ Docker Build and Push (3 min)
 
-## 📊 Where to See Your Pipeline
-
-### On GitHub.com
-
-```
-https://github.com/{org-name}/{repo-name}/actions
-```
-
-**Navigation**:
-1. Go to your repository on GitHub
-2. Click the **"Actions"** tab (between "Pull requests" and "Projects")
-3. You'll see:
-   - ✅ All workflow runs
-   - ✅ Build status (success/failure)
-   - ✅ Logs for each step
-   - ✅ Build artifacts
-
-### Example URL Structure
-
-```
-Repository: https://github.com/myorg/ai-among-us
-Actions:    https://github.com/myorg/ai-among-us/actions
-Packages:   https://github.com/orgs/myorg/packages
-```
 
 ---
 
-## 🔍 Understanding Your Workflows
+## � Your Docker Image
 
-### Workflow 1: Build and Test (`build.yml`)
+### Image Name
 
-**Triggers**: Push to main/develop, Pull Requests
+```
+ghcr.io/amu/chat-service:latest
+```
 
-**What it does**:
-- ✅ Checks out code
-- ✅ Sets up Go 1.21
-- ✅ Downloads dependencies
-- ✅ Builds the application
-- ✅ Runs tests (if available)
-- ✅ Uploads binary as artifact
+**Breakdown**:
+- `ghcr.io` = GitHub Container Registry
+- `amu` = Short organization name
+- `chat-service` = Application name
+- `latest` = Tag (most recent build from main branch)
 
-**Duration**: ~2-3 minutes
+### All Available Tags
 
-### Workflow 2: Docker Build and Publish (`docker-publish.yml`)
+After pushing to `main` branch:
+```
+ghcr.io/amu/chat-service:latest          # Latest from main
+ghcr.io/amu/chat-service:main            # Latest from main
+ghcr.io/amu/chat-service:main-abc1234    # Specific commit
+```
 
-**Triggers**: Push to main/develop, Tags
+After pushing to `develop` branch:
+```
+ghcr.io/amu/chat-service:develop         # Latest from develop
+ghcr.io/amu/chat-service:develop-xyz789  # Specific commit
+```
 
-**What it does**:
-- ✅ Builds Docker image
-- ✅ Publishes to GitHub Container Registry
-- ✅ Tags with branch name, commit SHA, and latest
-- ✅ Uses build cache for faster builds
-
-**Duration**: ~3-5 minutes
+After creating a version tag (e.g., `v1.0.0`):
+```
+ghcr.io/amu/chat-service:v1.0.0          # Version 1.0.0
+ghcr.io/amu/chat-service:1.0             # Major.minor
+ghcr.io/amu/chat-service:1               # Major only
+```
 
 ---
 
-## 📦 Accessing Your Docker Images
+## 🐳 Pull and Run Your Image
 
-### View Published Images
-
-**For Organization**:
-```
-https://github.com/orgs/{org-name}/packages
-```
-
-**For Personal Account**:
-```
-https://github.com/{username}?tab=packages
-```
-
-### Pull Your Image
+### Option 1: Pull Latest (Public Image)
 
 ```bash
-# For public images (no login needed)
-docker pull ghcr.io/{org-name}/ai-among-us:latest
+# Pull the image
+docker pull ghcr.io/amu/chat-service:latest
 
-# For private images (login required)
+# Run the container
+docker run -d \
+  --name ai-among-us \
+  -p 8080:8080 \
+  -e REDIS_ADDR=host.docker.internal:6379 \
+  ghcr.io/amu/chat-service:latest
+
+# Test it
+curl http://localhost:8080
+```
+
+### Option 2: Pull Latest (Private Image)
+
+If the image is private, login first:
+
+```bash
+# Login to GitHub Container Registry
 echo $GITHUB_TOKEN | docker login ghcr.io -u $GITHUB_USERNAME --password-stdin
-docker pull ghcr.io/{org-name}/ai-among-us:latest
+
+# Pull the image
+docker pull ghcr.io/amu/chat-service:latest
+
+# Run the container
+docker run -d \
+  --name ai-among-us \
+  -p 8080:8080 \
+  -e REDIS_ADDR=host.docker.internal:6379 \
+  ghcr.io/amu/chat-service:latest
 ```
 
-### Image Tags
+### Option 3: Use Docker Compose
 
-Your images will be tagged as:
+Update your `docker-compose.yml`:
+
+```yaml
+services:
+  app:
+    image: ghcr.io/amu/chat-service:latest
+    ports:
+      - "8080:8080"
+    environment:
+      - REDIS_ADDR=redis:6379
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
 ```
-ghcr.io/{org-name}/ai-among-us:latest          # Latest from main branch
-ghcr.io/{org-name}/ai-among-us:main            # Latest from main branch
-ghcr.io/{org-name}/ai-among-us:develop         # Latest from develop branch
-ghcr.io/{org-name}/ai-among-us:main-abc1234    # Specific commit on main
-ghcr.io/{org-name}/ai-among-us:pr-123          # Pull request #123
+
+Then run:
+```bash
+docker-compose up -d
+```
+
+### Option 4: Pull Specific Version
+
+```bash
+# Pull specific commit
+docker pull ghcr.io/amu/chat-service:main-abc1234
+
+# Pull specific version
+docker pull ghcr.io/amu/chat-service:v1.0.0
+
+# Pull from develop branch
+docker pull ghcr.io/amu/chat-service:develop
 ```
 
 ---
 
-## 🔐 Permissions (Important!)
+## 🔓 Make Image Public
 
-### For Public Repositories
-
-**No setup needed!** GitHub Actions automatically has permission to:
-- ✅ Read your code
-- ✅ Build Docker images
-- ✅ Publish to GHCR
-
-The `GITHUB_TOKEN` is automatically provided.
-
-### For Private Repositories
-
-Same as public - no additional setup needed!
-
-### For Organization Repositories
-
-If you get permission errors:
-
-1. Go to Organization Settings
-2. Actions → General
-3. Workflow permissions → Select "Read and write permissions"
-4. Save
-
-**Path**: `https://github.com/organizations/{org-name}/settings/actions`
-
----
-
-## 🎨 Making Your Image Public
-
-By default, images are **private** (only org members can pull).
+By default, images are **private** (only organization members can pull).
 
 ### To Make Public:
 
-1. Go to: `https://github.com/orgs/{org-name}/packages`
-2. Click on `ai-among-us` package
-3. Click "Package settings" (right side)
-4. Scroll to "Danger Zone"
-5. Click "Change visibility"
-6. Select "Public"
-7. Type the package name to confirm
-8. Click "I understand, change package visibility"
+1. Go to: `https://github.com/orgs/AI-People-UK/packages`
+2. Click on `amu/chat-service` package
+3. Click **"Package settings"** (right sidebar)
+4. Scroll to **"Danger Zone"**
+5. Click **"Change visibility"**
+6. Select **"Public"**
+7. Type `amu/chat-service` to confirm
+8. Click **"I understand, change package visibility"**
 
-Now anyone can pull without authentication!
+**Now anyone can pull without login!**
+
+```bash
+# No login needed for public images
+docker pull ghcr.io/amu/chat-service:latest
+```
 
 ---
 
-## 📈 Monitoring Your Workflows
+## 📍 Where to View Everything
 
-### Check Status
-
-**In Repository**:
-- Green checkmark ✅ = Success
-- Red X ❌ = Failed
-- Yellow circle 🟡 = Running
-
-**In Actions Tab**:
-- See all runs
-- Filter by workflow, branch, status
-- View detailed logs
-- Download artifacts
-
-### Status Badge
-
-Add to your `README.md`:
-
-```markdown
-![Build Status](https://github.com/{org-name}/{repo-name}/actions/workflows/docker-publish.yml/badge.svg)
+### View Builds (Actions)
+```
+https://github.com/AI-People-UK/amu-game-chat-service/actions
 ```
 
-Example:
-```markdown
-![Build Status](https://github.com/myorg/ai-among-us/actions/workflows/docker-publish.yml/badge.svg)
+**What you'll see**:
+- ✅ Build status (success/failure)
+- ⏱️ Build duration
+- 📋 Detailed logs
+- 🔄 Re-run failed builds
+
+### View Docker Images (Packages)
+```
+https://github.com/orgs/AI-People-UK/packages
+```
+
+**What you'll see**:
+- 📦 All published images
+- 🏷️ All tags/versions
+- 📊 Download statistics
+- ⚙️ Package settings
+
+### View Specific Package
+```
+https://github.com/orgs/AI-People-UK/packages/container/amu%2Fchat-service
+```
+
+---
+
+## 🎨 Customize Image Name
+
+Want a different image name? Edit `.github/workflows/build-and-publish.yml`:
+
+```yaml
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: amu/chat-service  # Change this
+```
+
+Examples:
+```yaml
+IMAGE_NAME: amu/chat-service           # Current
+IMAGE_NAME: ai-people/game-service     # Alternative 1
+IMAGE_NAME: amu/ai-among-us            # Alternative 2
+```
+
+---
+
+## 🔄 Common Workflows
+
+### Deploy Latest to Production
+
+```bash
+# On your server
+docker pull ghcr.io/amu/chat-service:latest
+docker-compose up -d
+```
+
+### Deploy Specific Version
+
+```bash
+# Create and push a tag
+git tag v1.0.0
+git push origin v1.0.0
+
+# On your server
+docker pull ghcr.io/amu/chat-service:v1.0.0
+docker run -d -p 8080:8080 ghcr.io/amu/chat-service:v1.0.0
+```
+
+### Test Before Deploying
+
+```bash
+# Pull the latest image
+docker pull ghcr.io/amu/chat-service:latest
+
+# Run locally for testing
+docker run -d -p 8080:8080 ghcr.io/amu/chat-service:latest
+
+# Test
+curl http://localhost:8080
+
+# If good, deploy to production
+```
+
+---
+
+## 📊 Understanding the Workflow
+
+
+### What Happens on Push
+
+```
+You push code
+    ↓
+GitHub Actions starts
+    ↓
+Job 1: Build and Test (2 min)
+  - Checkout code
+  - Setup Go
+  - Download dependencies
+  - Build application
+  - Run tests
+    ↓
+Job 2: Docker Build and Push (3 min)
+  - Build Docker image
+  - Tag with multiple tags
+  - Push to ghcr.io/amu/chat-service
+    ↓
+✅ Done! Image available
+```
+
+### Workflow File
+
+Location: `.github/workflows/build-and-publish.yml`
+
+**Key parts**:
+```yaml
+# When to run
+on:
+  push:
+    branches: [main, develop]  # Run on push to these branches
+  pull_request:
+    branches: [main]            # Run on PRs to main
+
+# Image name
+env:
+  IMAGE_NAME: amu/chat-service  # Your custom name
+
+# Jobs
+jobs:
+  build-and-test:    # Job 1: Build Go app
+  docker-build-push: # Job 2: Build & push Docker image
 ```
 
 ---
 
 ## 🐛 Troubleshooting
 
-### "Actions" Tab Not Visible
+### Build Failed
 
-**Solution**: Actions might be disabled for your repository.
-
-1. Go to repository Settings
-2. Actions → General
-3. Enable "Allow all actions and reusable workflows"
-4. Save
-
-### Workflow Not Running
-
-**Check**:
-1. Workflow file is in `.github/workflows/` directory
-2. File has `.yml` or `.yaml` extension
-3. YAML syntax is valid
-4. Branch matches trigger conditions
-
-**Trigger manually**:
+**Check logs**:
 1. Go to Actions tab
-2. Select workflow
-3. Click "Run workflow"
-4. Select branch
-5. Click "Run workflow"
+2. Click on failed workflow
+3. Click on failed job
+4. Read error message
 
-### Build Fails: "Cannot find go.mod"
+**Common issues**:
+- ❌ Go build error → Check `go.mod` and `go.sum` are committed
+- ❌ Docker build error → Check `Dockerfile` syntax
+- ❌ Permission denied → Check organization settings (see below)
 
-**Solution**: Ensure `go.mod` and `go.sum` are committed:
+### Can't Push Image
 
-```bash
-git add go.mod go.sum
-git commit -m "Add Go modules"
-git push
-```
+**Error**: `denied: permission denied`
 
-### Docker Push Fails: "denied: permission_denied"
-
-**Solution**: Check organization workflow permissions:
-
-1. Organization Settings → Actions → General
-2. Workflow permissions → "Read and write permissions"
+**Fix**: Enable write permissions
+1. Go to: `https://github.com/organizations/AI-People-UK/settings/actions`
+2. Workflow permissions → Select **"Read and write permissions"**
 3. Save
 
-### Can't Pull Image: "denied: requested access to the resource is denied"
+### Can't Pull Image
 
-**Solution**: Image is private. Either:
-1. Make image public (see above)
-2. Or authenticate:
+**Error**: `denied: requested access to the resource is denied`
+
+**Fix**: Image is private. Either:
+1. Make it public (see "Make Image Public" above)
+2. Or login first:
    ```bash
    echo $GITHUB_TOKEN | docker login ghcr.io -u $USERNAME --password-stdin
    ```
 
----
+### Actions Tab Not Visible
 
-## 🔄 Workflow Triggers Explained
-
-### On Push to Main/Develop
-
-```yaml
-on:
-  push:
-    branches: [ main, develop ]
-```
-
-**When**: Every time you push to main or develop branch
-**Result**: Builds and publishes Docker image
-
-### On Pull Request
-
-```yaml
-on:
-  pull_request:
-    branches: [ main ]
-```
-
-**When**: When PR is opened/updated targeting main
-**Result**: Builds and tests (doesn't publish)
-
-### On Tag
-
-```yaml
-on:
-  push:
-    tags:
-      - 'v*'
-```
-
-**When**: When you push a version tag (e.g., `v1.0.0`)
-**Result**: Builds and publishes with version tag
-
-**Create a tag**:
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
+**Fix**: Enable Actions
+1. Repository Settings → Actions → General
+2. Enable "Allow all actions and reusable workflows"
+3. Save
 
 ---
 
-## 🎯 Common Workflows
+## ✅ Quick Checklist
 
-### Deploy on Every Push to Main
+After pushing code:
+
+- [ ] Go to `https://github.com/AI-People-UK/amu-game-chat-service/actions`
+- [ ] See workflow running (yellow circle 🟡)
+- [ ] Wait for green checkmark ✅
+- [ ] Go to `https://github.com/orgs/AI-People-UK/packages`
+- [ ] See `amu/chat-service` package
+- [ ] Pull and test: `docker pull ghcr.io/amu/chat-service:latest`
+- [ ] Run: `docker run -d -p 8080:8080 ghcr.io/amu/chat-service:latest`
+- [ ] Test: `curl http://localhost:8080`
+
+---
+
+## 📚 Quick Commands Reference
 
 ```bash
-# Make changes
-git add .
-git commit -m "feat: add new feature"
+# View remote URL
+git remote -v
+
+# Push code (triggers build)
 git push origin main
 
-# GitHub Actions automatically:
-# 1. Builds Docker image
-# 2. Publishes to ghcr.io/{org}/ai-among-us:latest
-# 3. Tags with commit SHA
-```
-
-### Create a Release
-
-```bash
-# Tag a release
-git tag -a v1.0.0 -m "Release version 1.0.0"
+# Create version tag
+git tag v1.0.0
 git push origin v1.0.0
 
-# GitHub Actions automatically:
-# 1. Builds Docker image
-# 2. Publishes to ghcr.io/{org}/ai-among-us:v1.0.0
-# 3. Also tags as :1.0 and :1
-```
+# Pull latest image
+docker pull ghcr.io/amu/chat-service:latest
 
-### Test Pull Request
+# Pull specific version
+docker pull ghcr.io/amu/chat-service:v1.0.0
 
-```bash
-# Create feature branch
-git checkout -b feature/new-feature
-git push origin feature/new-feature
+# Run container
+docker run -d -p 8080:8080 ghcr.io/amu/chat-service:latest
 
-# Create PR on GitHub
-# GitHub Actions automatically:
-# 1. Builds the code
-# 2. Runs tests
-# 3. Shows status on PR
-```
+# View running containers
+docker ps
 
----
+# View logs
+docker logs -f <container-id>
 
-## 📝 Customization
+# Stop container
+docker stop <container-id>
 
-### Change Image Name
-
-Edit `.github/workflows/docker-publish.yml`:
-
-```yaml
-env:
-  IMAGE_NAME: ${{ github.repository_owner }}/custom-name
-```
-
-### Add Tests
-
-Edit `.github/workflows/build.yml`:
-
-```yaml
-- name: Run tests
-  run: go test -v ./...
-```
-
-### Add Linting
-
-Add to `.github/workflows/build.yml`:
-
-```yaml
-- name: Run golangci-lint
-  uses: golangci/golangci-lint-action@v4
-  with:
-    version: latest
-```
-
-### Deploy to Production
-
-Create `.github/workflows/deploy.yml`:
-
-```yaml
-name: Deploy to Production
-
-on:
-  push:
-    branches: [ main ]
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploy to server
-        uses: appleboy/ssh-action@master
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script: |
-            docker pull ghcr.io/${{ github.repository }}:latest
-            docker-compose up -d
+# Remove container
+docker rm <container-id>
 ```
 
 ---
 
-## 🆚 GitHub Actions vs GitLab CI/CD
+## 🎯 Summary
 
-| Feature | GitHub Actions | GitLab CI/CD |
-|---------|---------------|--------------|
-| **Config File** | `.github/workflows/*.yml` | `.gitlab-ci.yml` |
-| **Where to View** | Actions tab | CI/CD → Pipelines |
-| **Free Minutes** | 2,000/month | 400/month |
-| **Registry** | ghcr.io | registry.gitlab.com |
-| **Token** | `GITHUB_TOKEN` (auto) | Manual setup |
+**Your Setup**:
+- ✅ Repository: `AI-People-UK/amu-game-chat-service`
+- ✅ Image name: `ghcr.io/amu/chat-service`
+- ✅ Workflow: `.github/workflows/build-and-publish.yml`
+- ✅ Triggers: Push to main/develop, PRs, version tags
 
-**You're using GitHub**, so use **GitHub Actions** (not GitLab CI/CD).
+**To Use**:
+1. Push code → Build runs automatically
+2. Wait 5 minutes → Image published
+3. Pull image → `docker pull ghcr.io/amu/chat-service:latest`
+4. Run → `docker run -d -p 8080:8080 ghcr.io/amu/chat-service:latest`
 
----
-
-## 📚 Quick Reference
-
-### View Workflows
-```
-https://github.com/{org}/{repo}/actions
-```
-
-### View Packages
-```
-https://github.com/orgs/{org}/packages
-```
-
-### Pull Image
-```bash
-docker pull ghcr.io/{org}/{repo}:latest
-```
-
-### Trigger Workflow Manually
-```
-Actions tab → Select workflow → Run workflow
-```
-
-### View Logs
-```
-Actions tab → Click on workflow run → Click on job
-```
+**Links**:
+- Actions: `https://github.com/AI-People-UK/amu-game-chat-service/actions`
+- Packages: `https://github.com/orgs/AI-People-UK/packages`
 
 ---
 
-## ✅ Checklist
-
-After pushing your code:
-
-- [ ] Go to GitHub repository
-- [ ] Click "Actions" tab
-- [ ] See workflows running
-- [ ] Wait for green checkmark ✅
-- [ ] Go to "Packages" (in org or profile)
-- [ ] See `ai-among-us` package
-- [ ] Pull and test the image
-
----
-
-## 🆘 Still Need Help?
-
-### Check These:
-
-1. **Actions Tab**: `https://github.com/{org}/{repo}/actions`
-   - See if workflows are running
-   - Check for errors in logs
-
-2. **Workflow Files**: Ensure they're in `.github/workflows/`
-   ```bash
-   ls -la .github/workflows/
-   ```
-
-3. **Permissions**: Organization Settings → Actions → General
-   - Enable "Read and write permissions"
-
-4. **Syntax**: Validate YAML syntax
-   - Use online YAML validator
-   - Check indentation (use spaces, not tabs)
-
-### Common Issues:
-
-| Issue | Solution |
-|-------|----------|
-| No "Actions" tab | Enable Actions in repository settings |
-| Workflow not running | Check file location and YAML syntax |
-| Build fails | Check logs in Actions tab |
-| Can't push image | Check organization permissions |
-| Can't pull image | Make package public or authenticate |
-
----
-
-## 🎉 Success!
-
-Once your workflow runs successfully:
-
-✅ Your code is built automatically
-✅ Docker image is published to GHCR
-✅ Image is available at `ghcr.io/{org}/ai-among-us:latest`
-✅ You can pull and deploy anywhere
-
-**Next Steps**:
-1. Make package public (if desired)
-2. Add status badge to README
-3. Set up automatic deployment
-4. Add tests to workflow
-
----
-
-**Quick Links**:
-- [GitHub Actions Documentation](https://docs.github.com/en/actions)
-- [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
-- [Workflow Syntax](https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions)
-
----
-
-**Last Updated**: January 30, 2026
+**That's it!** Every push automatically builds and publishes your Docker image. 🚀
