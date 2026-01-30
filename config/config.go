@@ -10,6 +10,7 @@ var (
 	MaxUsersPerLobby = 5
 	ServerPort       = ":8080"
 	RedisAddr        = "localhost:6379"
+	RedisPassword    = ""
 	RedisDB          = 0
 	LobbyTTL         = 30 * time.Minute // Lobbies expire after 30 minutes of inactivity
 )
@@ -20,6 +21,9 @@ func init() {
 	}
 	if addr := os.Getenv("REDIS_ADDR"); addr != "" {
 		RedisAddr = addr
+	}
+	if password := os.Getenv("REDIS_PASSWORD"); password != "" {
+		RedisPassword = password
 	}
 	if db := os.Getenv("REDIS_DB"); db != "" {
 		if val, err := strconv.Atoi(db); err == nil {

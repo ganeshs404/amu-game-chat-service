@@ -20,7 +20,7 @@ type RedisService struct {
 func NewRedisService() *RedisService {
 	rdb := redis.NewClient(&redis.Options{
 		Addr:     config.RedisAddr,
-		Password: "",
+		Password: config.RedisPassword,
 		DB:       config.RedisDB,
 	})
 
