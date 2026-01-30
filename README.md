@@ -1,5 +1,10 @@
 # Chat E2E - Real-Time Chat with Voting System
 
+[![Build and Publish](https://github.com/AI-People-UK/amu-game-chat-service/actions/workflows/build-and-publish.yml/badge.svg)](https://github.com/AI-People-UK/amu-game-chat-service/actions/workflows/build-and-publish.yml)
+[![Docker Image](https://img.shields.io/badge/docker-ghcr.io%2Fai--people--uk%2Fchat--service-blue?logo=docker)](https://github.com/orgs/AI-People-UK/packages/container/package/chat-service)
+[![Go Version](https://img.shields.io/badge/go-1.21+-00ADD8?logo=go)](https://go.dev/)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 A real-time multi-user chat application with integrated voting system, built with Go Fiber and WebSockets.
 
 ## Features
